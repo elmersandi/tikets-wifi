@@ -1,5 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 
+export type MetodoPago = 'efectivo' | 'yape' | 'cortesia';
+
 export interface CuentaLocal {
   id?: number;
   uuid: string;
@@ -38,6 +40,8 @@ export interface Venta {
   precioUnitario: number;
   horas: number;
   fechaVenta: string;
+  cliente?: string;
+  metodoPago: MetodoPago;
   updatedAt: string;
 }
 
@@ -49,12 +53,31 @@ export class WifiTicketsDB extends Dexie {
 
   constructor() {
     super('WifiTicketsDB');
+
     this.version(3).stores({
       cuentas: '++id, &uuid, &email, creadoEn, updatedAt',
       categorias: '++id, &uuid, precio, horas, activa, updatedAt',
       bloques: '++id, &uuid, categoriaUuid, fechaCreacion, updatedAt',
       ventas: '++id, &uuid, bloqueUuid, categoriaUuid, fechaVenta, updatedAt',
     });
+
+    this.version(4)
+      .stores({
+        cuentas: '++id, &uuid, &email, creadoEn, updatedAt',
+        categorias: '++id, &uuid, precio, horas, activa, updatedAt',
+        bloques: '++id, &uuid, categoriaUuid, fechaCreacion, updatedAt',
+        ventas: '++id, &uuid, bloqueUuid, categoriaUuid, fechaVenta, metodoPago, updatedAt',
+      })
+      .upgrade((tx) => {
+        return tx
+          .table('ventas')
+          .toCollection()
+          .modify((v: Venta) => {
+            if (!v.metodoPago) {
+              v.metodoPago = v.precioUnitario === 0 ? 'cortesia' : 'efectivo';
+            }
+          });
+      });
   }
 
   async seedDefaultCategories() {

@@ -59,6 +59,27 @@ export default function ReportesPage() {
     return ventas.filter((v) => v.categoriaUuid === filter);
   }, [ventas, filter]);
 
+  const saldos = useMemo(() => {
+    const efectivo = filteredVentas
+      .filter((v) => (v.metodoPago || 'efectivo') === 'efectivo')
+      .reduce((acc, v) => acc + (v.precioUnitario || 0), 0);
+
+    const yape = filteredVentas
+      .filter((v) => v.metodoPago === 'yape')
+      .reduce((acc, v) => acc + (v.precioUnitario || 0), 0);
+
+    const propios = filteredVentas.filter(
+      (v) => v.metodoPago === 'cortesia' || v.precioUnitario === 0
+    ).length;
+
+    return {
+      efectivo,
+      yape,
+      total: efectivo + yape,
+      propios,
+    };
+  }, [filteredVentas]);
+
   const periodos = useMemo(() => {
     const now = new Date();
     const startOfDay = new Date(
@@ -165,13 +186,23 @@ export default function ReportesPage() {
     );
 
     const rows = [
-      ['Fecha y Hora', 'Tarifa', 'Horas', 'Monto (S/)', 'UUID Venta'],
+      [
+        'Fecha y Hora',
+        'Cliente',
+        'Tarifa',
+        'Horas',
+        'Método',
+        'Monto (S/)',
+        'UUID Venta',
+      ],
       ...filteredVentas.map((v) => {
         const cat = catMap.get(v.categoriaUuid);
         return [
           new Date(v.fechaVenta).toLocaleString('es-PE'),
+          v.cliente || '',
           cat ? cat.nombre : 'Ticket',
           String(v.horas),
+          v.metodoPago || 'efectivo',
           v.precioUnitario.toFixed(2),
           v.uuid,
         ];
@@ -203,7 +234,7 @@ export default function ReportesPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Dashboard y Reportes</h1>
           <p className="text-xs text-slate-600">
-            Ganancias por período, gráfico diario, demanda y exportación
+            Saldo en Efectivo y Yape, períodos, gráfico diario, demanda y exportación
           </p>
         </div>
 
@@ -249,6 +280,39 @@ export default function ReportesPage() {
           ))}
         </select>
       </div>
+
+      {/* Saldo acumulado: Efectivo vs Yape vs Uso propio */}
+      <section className="border border-slate-400 rounded-md p-3 bg-slate-50 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-800">
+            Saldo por método de pago
+          </span>
+          <span className="text-xs font-bold text-slate-900 tabular-nums">
+            Cobrado: S/ {saldos.total.toFixed(2)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <div className="border border-slate-300 rounded-md p-2.5 bg-white">
+            <div className="text-xs font-medium text-slate-600">Efectivo</div>
+            <div className="tabular-nums text-base font-bold text-slate-900 mt-0.5">
+              S/ {saldos.efectivo.toFixed(2)}
+            </div>
+          </div>
+          <div className="border border-slate-300 rounded-md p-2.5 bg-white">
+            <div className="text-xs font-medium text-slate-600">Yape</div>
+            <div className="tabular-nums text-base font-bold text-slate-900 mt-0.5">
+              S/ {saldos.yape.toFixed(2)}
+            </div>
+          </div>
+          <div className="border border-slate-300 rounded-md p-2.5 bg-white">
+            <div className="text-xs font-medium text-slate-600">Míos (S/ 0)</div>
+            <div className="tabular-nums text-base font-bold text-slate-900 mt-0.5">
+              {saldos.propios} tk
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Ganancias Hoy / Semana / Mes */}
       <section className="grid grid-cols-3 gap-2">
